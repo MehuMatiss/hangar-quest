@@ -1,0 +1,37 @@
+// v16: CPU profils (CDP) gājienā gar A – kuras funkcijas aizņem laiku, garie uzdevumi (aizķeršanās).
+import { chromium } from 'file:///C:/Users/bauma/OneDrive/Desktop/AircraftMechanic/node_modules/playwright/index.mjs';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: 1 });
+const page = await ctx.newPage();
+const H = (fn, arg) => page.evaluate(fn, arg);
+await page.goto((process.env.PLAYTEST_URL || 'http://localhost:5173/') + '?fresh=1');
+await page.waitForFunction(() => window.hangar && window.hangar.layoutInfo, null, { timeout: 120000 });
+await H(() => document.getElementById('overlay')?.classList.add('hidden'));
+await sleep(3000);
+const cdp = await ctx.newCDPSession(page);
+await cdp.send('Profiler.enable');
+await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+await H(() => window.hangar.teleport(10, 45.5, 0));
+await sleep(300);
+const pth = await H(() => window.hangar.pathTo(60, 45.5, 0, 1.0));
+await H((p) => window.hangar.startAutopilot(p), pth);
+await H(() => { window.__long = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__long.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: false }); });
+await cdp.send('Profiler.start');
+await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW');
+await sleep(12000);
+await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
+const { profile } = await cdp.send('Profiler.stop');
+console.log('longtasks', JSON.stringify(await H(() => window.__long)));
+const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+const self = new Map();
+const dt = profile.timeDeltas;
+profile.samples.forEach((id, i) => { const n = byId.get(id); const k = `${n.callFrame.functionName || '(anon)'} ${n.callFrame.url.split('/').slice(-2).join('/')}:${n.callFrame.lineNumber + 1}`; self.set(k, (self.get(k) || 0) + (dt[i] || 0)); });
+// kopējais (inclusive) laiks
+const parent = new Map(); for (const n of profile.nodes) for (const c of n.children || []) parent.set(c, n.id);
+const incl = new Map();
+profile.samples.forEach((id, i) => { const seen = new Set(); let cur = id; while (cur != null) { const n = byId.get(cur); const k = `${n.callFrame.functionName || '(anon)'} ${n.callFrame.url.split('/').slice(-2).join('/')}:${n.callFrame.lineNumber + 1}`; if (!seen.has(k)) { incl.set(k, (incl.get(k) || 0) + (dt[i] || 0)); seen.add(k); } cur = parent.get(cur); } });
+const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${(v / 1000).toFixed(0).padStart(6)} ms  ${k}`).join('\n');
+console.log('--- self\n' + top(self, 30));
+console.log('--- inclusive\n' + top(incl, 45));
+await browser.close();

@@ -1,0 +1,18 @@
+rules_version = '2';
+// v28: Hangar Quest mākoņa saglabājumi. Katram Google kontam viens dokuments saves/{uid}; lasīt / rakstīt / dzēst
+// drīkst tikai pats lietotājs (request.auth.uid == uid). Viss pārējais – aizliegts.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /saves/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['save', 'savedAt', 'format', 'updatedAt'])
+        && request.resource.data.save is string
+        && request.resource.data.save.size() < 900000
+        && request.resource.data.format == 2;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

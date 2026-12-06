@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="lv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hangar Quest – H04</title>
+  <link rel="preload" as="image" href="./assets/hangar-loading.jpg" />
+  <link rel="icon" href="data:," />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: system-ui, sans-serif; }
+    canvas { display: block; }
+    .hidden { display: none !important; }
+    #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10, 14, 18, 0.72); color: #eee; cursor: pointer; z-index: 10; }
+    #overlay .card { max-width: 560px; padding: 24px 32px; background: rgba(30, 36, 42, 0.95); border-radius: 10px; line-height: 1.5; }
+    #overlay h1 { margin: 0 0 8px; font-size: 26px; }
+    kbd { background: #444; border-radius: 3px; padding: 1px 6px; font-size: 13px; }
+    #quest { position: fixed; top: 12px; left: 12px; max-width: 420px; padding: 10px 14px; background: rgba(20, 24, 28, 0.78); color: #ddd; border-radius: 8px; font-size: 14px; line-height: 1.45; }
+    #quest .active { color: #ffd400; }
+    #quest .done { color: #7bd88f; }
+    #prompt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); padding: 6px 14px; background: rgba(0, 0, 0, 0.7); color: #ffd400; border-radius: 6px; font-size: 18px; }
+    #flash { position: fixed; left: 50%; top: 16%; transform: translateX(-50%); padding: 8px 16px; background: rgba(0, 0, 0, 0.7); color: #fff; border-radius: 6px; font-size: 17px; max-width: 70vw; text-align: center; }
+    #status { position: fixed; bottom: 8px; left: 12px; color: #fff; font: 13px monospace; text-shadow: 0 0 3px #000; }
+    #help { position: fixed; bottom: 30px; left: 12px; color: #eee; font-size: 13px; background: rgba(20, 24, 28, 0.6); padding: 6px 10px; border-radius: 6px; }
+    #mapbox { position: fixed; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; z-index: 11; }
+    #minimap { height: min(62vh, 316px); border: 1px solid #555; border-radius: 4px; display: block; cursor: zoom-in; }
+    #minimap.big { height: 92vh; cursor: zoom-out; }
+    #mapbar { display: flex; gap: 6px; align-items: center; padding: 4px 8px; background: rgba(20, 24, 28, 0.85); color: #ddd; border-radius: 6px; font-size: 13px; user-select: none; }
+    #mapbar label { cursor: pointer; display: flex; align-items: center; gap: 5px; }
+    #mapbar input { accent-color: #ffd400; cursor: pointer; }
+    #topbar { position: fixed; top: 12px; right: 12px; z-index: 11; display: flex; gap: 8px; }
+    #topbar button { padding: 7px 14px; font: 600 14px system-ui, sans-serif; border: 0; border-radius: 6px; cursor: pointer; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
+    #settingsBtn { color: #eee; background: rgba(30, 36, 42, 0.92); }
+    #settingsBtn:hover { background: rgba(50, 58, 66, 0.95); }
+    #settings { position: fixed; top: 56px; right: 12px; z-index: 12; width: 260px; padding: 14px 16px; background: rgba(30, 36, 42, 0.97); color: #eee; border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5); font-size: 14px; }
+    #settings h2 { margin: 0 0 10px; font-size: 17px; }
+    #settings label { display: block; margin-bottom: 4px; color: #bbb; font-size: 13px; }
+    #settings select { width: 100%; padding: 6px; font-size: 14px; border-radius: 5px; border: 1px solid #555; background: #1d2228; color: #eee; }
+    #settings .note { margin: 8px 0 12px; color: #999; font-size: 12px; }
+    #settings button { padding: 5px 12px; border: 0; border-radius: 5px; background: #444c55; color: #eee; cursor: pointer; }
+    #unstuck { color: #1b1b1b; background: #ffd400; }
+    #unstuck:hover { background: #ffe14d; }
+    #unstuck:active { transform: translateY(1px); }
+    #crosshair { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, 0.8); pointer-events: none; }
+    #holdbar { position: fixed; left: 50%; top: 63%; width: 220px; height: 10px; transform: translateX(-50%); background: rgba(0, 0, 0, 0.6); border-radius: 5px; overflow: hidden; }
+    #holdbar > div { height: 100%; width: 0; background: #ffd400; }
+    #bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
+    .bubble { position: absolute; transform: translate(-50%, -100%); max-width: 260px; padding: 6px 10px; background: rgba(255, 255, 255, 0.95); color: #1b1b1b; border-radius: 10px; font-size: 13px; line-height: 1.3; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); white-space: normal; }
+    .bubble::after { content: ""; position: absolute; left: 50%; bottom: -7px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: rgba(255, 255, 255, 0.95); }
+    #dialog { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); width: min(640px, 92vw); background: rgba(16, 20, 26, 0.94); color: #f1f1f1; border: 1px solid #f5c518; border-radius: 10px; padding: 12px 16px; z-index: 6; font-size: 15px; line-height: 1.4; }
+    #dialog .who { color: #f5c518; font-weight: bold; margin-bottom: 4px; }
+    #dialog .hint { color: #9aa4ad; font-size: 12px; margin-top: 6px; text-align: right; }
+    #dialog button { display: block; width: 100%; text-align: left; margin: 4px 0; padding: 7px 10px; background: #26303b; color: #fff; border: 1px solid #3b4856; border-radius: 6px; font-size: 14px; cursor: pointer; }
+    #dialog button:hover { background: #33414f; border-color: #f5c518; }
+    #inventory { margin-top: 6px; color: #9fd3ff; font-size: 13px; }
+    #settings .danger { background: #8e2b2b; margin-left: 6px; }
+    #dims { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+    body.topview #quest, body.topview #help, body.topview #status, body.topview #prompt, body.topview #holdbar, body.topview #mapbox, body.topview #flash { display: none !important; }
+    #overlay .layoutinfo { margin: 10px 0 0; color: #9aa6b2; font-size: 12px; }
+    /* v20: kvestu panelis */
+    #questsBtn { color: #1b1b1b; background: #9fd3ff; }
+    #questsBtn:hover { background: #c4e4ff; }
+    #topbar button:focus-visible, #questPanel button:focus-visible { outline: 3px solid #ffd400; outline-offset: 2px; }
+    #topbar kbd { background: rgba(0, 0, 0, 0.2); color: inherit; }
+    #questPanel { position: fixed; inset: 0; z-index: 13; display: flex; align-items: flex-start; justify-content: center; padding: 64px 12px 12px; background: rgba(8, 12, 16, 0.55); overflow: auto; }
+    #questPanel .qp-card { width: min(720px, 100%); background: rgba(22, 27, 33, 0.98); color: #eef1f4; border: 1px solid #3b4856; border-radius: 10px; padding: 16px 20px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55); font-size: 15px; line-height: 1.45; }
+    #questPanel .qp-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    #questPanel h2 { margin: 0; font-size: 22px; }
+    #questPanel .qp-close { padding: 7px 14px; font: 600 14px system-ui, sans-serif; color: #eee; background: #3b4856; border: 0; border-radius: 6px; cursor: pointer; }
+    #questPanel .qp-close:hover { background: #4b5c6e; }
+    #questPanel .qp-summary, #questPanel .qp-hint { color: #b5c0ca; font-size: 13px; margin: 6px 0 10px; }
+    #questPanel .qp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    #questPanel .qp-quest { padding: 10px 12px; border-radius: 8px; background: #1c232b; border-left: 5px solid #5d6d7e; }
+    #questPanel .qp-quest.active { border-left-color: #ffd400; background: #262b20; }
+    #questPanel .qp-quest.completed { border-left-color: #5fcf7a; }
+    #questPanel .qp-quest.available { border-left-color: #6cb4ff; }
+    #questPanel .qp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    #questPanel h3 { margin: 0; font-size: 17px; }
+    #questPanel .qp-status { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: #3b4856; color: #fff; white-space: nowrap; }
+    #questPanel .qp-status.active { background: #ffd400; color: #1b1b1b; }
+    #questPanel .qp-status.completed { background: #1e8449; }
+    #questPanel .qp-status.available { background: #2471a3; }
+    #questPanel .qp-progress { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+    #questPanel .qp-bar { flex: 1; height: 10px; background: #0f1418; border: 1px solid #3b4856; border-radius: 6px; overflow: hidden; }
+    #questPanel .qp-bar > div { height: 100%; background: #5fcf7a; }
+    #questPanel .qp-quest.active .qp-bar > div { background: #ffd400; }
+    #questPanel .qp-count { font-size: 13px; color: #dfe6ec; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    #questPanel .qp-steps { margin: 4px 0 0; padding-left: 4px; list-style: none; font-size: 14px; }
+    #questPanel .qp-step { padding: 2px 0; color: #c2ccd5; }
+    #questPanel .qp-step.done { color: #8fd9a0; }
+    #questPanel .qp-step.done .qp-text { text-decoration: line-through; text-decoration-color: rgba(143, 217, 160, 0.6); }
+    #questPanel .qp-step.active { color: #ffe680; font-weight: 700; background: rgba(255, 212, 0, 0.12); border-radius: 4px; padding-left: 4px; }
+    /* v24: cilnes Quests / Miniquests; minikvestu saraksts – tikai nosaukums un devējs */
+    #questPanel .qp-tabs { display: flex; gap: 6px; margin: 10px 0 8px; border-bottom: 1px solid #3b4856; }
+    #questPanel .qp-tab { padding: 7px 14px; font: 600 14px system-ui, sans-serif; color: #b5c0ca; background: transparent; border: 0; border-bottom: 3px solid transparent; cursor: pointer; }
+    #questPanel .qp-tab:hover { color: #fff; }
+    #questPanel .qp-tab.on { color: #fff; border-bottom-color: #ff8c1a; }
+    #questPanel .qp-tab:focus-visible { outline: 2px solid #6cb4ff; outline-offset: 2px; }
+    #questPanel .qp-mini { padding: 10px 12px; border-radius: 8px; background: #1c232b; border-left: 5px solid #ff8c1a; }
+    #questPanel .qp-mini .qp-title { margin: 0; }
+    #questPanel .qp-giver { margin: 4px 0 0; color: #c2ccd5; font-size: 14px; }
+    #quest .mq { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.15); }
+    #quest .mq .mq-count { color: #ffb366; font-variant-numeric: tabular-nums; }
+    #questPanel .qp-current { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; color: #1b1b1b; background: #ffd400; border-radius: 8px; padding: 0 6px; }
+    /* v27: sacīkstes – HUD, atskaite, medaļas žurnālā */
+    #quest .race .race-cp { color: #7bd88f; font-weight: 700; }
+    #quest .race .race-hint { color: #ffe9a8; font-style: italic; }
+    #quest .race .race-place { color: #ffd400; font-weight: 700; font-size: 16px; }
+    #quest .race .race-result { color: #ffd400; font-weight: 700; font-size: 18px; }
+    #quest .race .race-best { color: #7bd88f; }
+    #raceBig { position: fixed; left: 50%; top: 30%; transform: translate(-50%, -50%); color: #ffd400; font: 900 120px system-ui, sans-serif; text-shadow: 0 0 18px rgba(0, 0, 0, 0.8), 0 4px 0 #000; pointer-events: none; z-index: 7; }
+    #questPanel .qp-medal { font-size: 13px; font-weight: 700; padding: 2px 9px; border-radius: 10px; white-space: nowrap; background: #3b4856; color: #fff; }
+    #questPanel .qp-medal.gold { background: #d4af37; color: #1b1b1b; }
+    #questPanel .qp-medal.silver { background: #c0c6cc; color: #1b1b1b; }
+    #questPanel .qp-medal.bronze { background: #b0703a; color: #fff; }
+    #questPanel .qp-medal.none { background: transparent; color: #9aa4ad; font-weight: 400; }
+    #questPanel .qp-race { border-left-color: #2ecc71; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    /* v28: ielādes ekrāns un sākuma izvēlne */
+    #loader { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 16px 9vh; color: #f1f4f7; background: #0d1217 url('./assets/hangar-loading.jpg') center / cover no-repeat; transition: opacity 0.5s; }
+    #loader::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 12, 16, 0.15) 0%, rgba(8, 12, 16, 0.35) 55%, rgba(8, 12, 16, 0.88) 100%); }
+    #loader > * { position: relative; }
+    #loader.done { opacity: 0; pointer-events: none; }
+    #loader h1 { margin: 0 0 4px; font: 800 clamp(30px, 6vw, 56px) system-ui, sans-serif; letter-spacing: 0.02em; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6); }
+    #loader .ld-sub { margin: 0 0 22px; color: #ffd400; font: 600 15px system-ui, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; }
+    #loader .ld-track { width: min(440px, 100%); height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
+    #loaderBar { width: 0; height: 100%; background: #ffd400; transition: width 0.25s; }
+    #loader .ld-row { width: min(440px, 100%); display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font: 14px system-ui, sans-serif; color: #d4dbe1; }
+    #loader.failed .ld-row { color: #ff9b8a; }
+    #loader.failed #loaderBar { background: #e74c3c; }
+    body.menu #quest, body.menu #help, body.menu #status, body.menu #prompt, body.menu #mapbox, body.menu #topbar, body.menu #flash, body.menu #overlay, body.menu #crosshair, body.menu #bubbles, body.menu #holdbar { display: none !important; }
+    #startMenu { position: fixed; inset: 0; z-index: 40; display: flex; align-items: stretch; color: #eef2f5; font-family: system-ui, sans-serif; }
+    #startMenu .sm-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(6, 10, 14, 0.9) 0%, rgba(6, 10, 14, 0.72) 34%, rgba(6, 10, 14, 0.1) 70%, rgba(6, 10, 14, 0) 100%); pointer-events: none; }
+    #startMenu .sm-panel { position: relative; width: min(440px, 100%); box-sizing: border-box; padding: clamp(20px, 5vh, 48px) 28px 24px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+    #startMenu h1 { margin: 0; font: 800 clamp(30px, 5vw, 46px) system-ui, sans-serif; line-height: 1.05; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5); }
+    #startMenu .sm-sub { margin: 0 0 6px; color: #ffd400; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; font-size: 13px; }
+    #startMenu .sm-btn, #startMenu .sm-opt { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; width: 100%; text-align: left; padding: 13px 16px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; font-family: inherit; }
+    #startMenu .sm-btn .sm-label, #startMenu .sm-opt .sm-label { font-size: 17px; font-weight: 700; }
+    #startMenu .sm-btn .sm-desc, #startMenu .sm-opt .sm-desc { grid-column: 2; font-size: 13px; opacity: 0.85; margin-top: 2px; line-height: 1.35; }
+    #startMenu .sm-btn .sm-icon { grid-row: span 2; width: 28px; height: 28px; display: grid; place-items: center; }
+    #smGoogle { background: #ffffff; color: #1f1f1f; border-color: #dadce0; }
+    #smGoogle:hover:not(:disabled) { background: #f1f3f4; }
+    #smGoogle:disabled { background: rgba(255, 255, 255, 0.55); color: #4a4f55; cursor: not-allowed; }
+    #smGoogle:disabled .sm-icon { filter: grayscale(1); opacity: 0.6; }
+    #smGuest { background: #ffd400; color: #1b1b1b; }
+    #smGuest:hover { background: #ffe14d; }
+    #startMenu button:focus-visible, #startMenu select:focus-visible, #startMenu input:focus-visible { outline: 3px solid #6cb4ff; outline-offset: 2px; }
+    #startMenu .sm-note { margin: -6px 2px 0; font-size: 12.5px; color: #c3ccd4; min-height: 1em; }
+    #startMenu .sm-note.err { color: #ffb3a7; }
+    #startMenu .sm-settings { margin-top: 6px; padding: 12px 14px; border-radius: 10px; background: rgba(20, 26, 32, 0.78); border: 1px solid rgba(255, 255, 255, 0.1); display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; font-size: 14px; }
+    #startMenu .sm-settings h2 { grid-column: 1 / -1; margin: 0; font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; color: #9fb0bf; }
+    #startMenu .sm-settings label { color: #d6dde3; }
+    #startMenu select { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #4a5560; background: #1a2026; color: #eef2f5; font-size: 14px; }
+    #startMenu .sm-sound { display: flex; align-items: center; gap: 8px; }
+    #startMenu .sm-sound input[type=range] { flex: 1; accent-color: #ffd400; min-width: 0; }
+    #startMenu .sm-sound .sm-mute { display: flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
+    #smVolumeVal { width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; color: #c3ccd4; font-size: 13px; }
+    #startMenu .sm-hint { grid-column: 1 / -1; margin: -4px 0 0; font-size: 12px; color: #93a1ad; }
+    #smAccount { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #c3ccd4; margin: 0; }
+    #smAccount button { background: none; border: 0; color: #9fd3ff; text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
+    #smModal { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(4, 7, 10, 0.6); }
+    #smModal .sm-card { width: min(520px, 100%); padding: 20px 22px; border-radius: 12px; background: #182028; border: 1px solid #3b4856; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); display: flex; flex-direction: column; gap: 10px; }
+    #smModal h2 { margin: 0; font-size: 20px; }
+    #smModal p { margin: 0 0 4px; color: #c9d2da; line-height: 1.45; }
+    #smModal .sm-opt { display: block; background: #26303b; color: #eef2f5; border-color: #3b4856; }
+    #smModal .sm-opt .sm-desc { display: block; }
+    #smModal .sm-opt:hover { border-color: #ffd400; }
+    #smModal .sm-opt.primary { background: #ffd400; color: #1b1b1b; border-color: #ffd400; }
+    @media (max-width: 640px) { #startMenu .sm-shade { background: rgba(6, 10, 14, 0.72); } #startMenu .sm-panel { padding: 20px 16px; } }
+    #settings .row { margin: 10px 0 4px; }
+    #settings input[type=range] { width: 100%; accent-color: #ffd400; }
+    #report { position: fixed; top: 56px; right: 12px; bottom: 12px; width: min(720px, 60vw); overflow: auto; margin: 0; padding: 12px; background: rgba(15, 18, 22, 0.93); color: #ddd; font: 12px/1.45 monospace; white-space: pre-wrap; border-radius: 8px; z-index: 5; cursor: pointer; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- v28: ielādes ekrāns (progress – src/boot/boot.js, runtime.js) -->
+  <div id="loader" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Loading">
+    <h1>Hangar Quest</h1>
+    <p class="ld-sub">H04</p>
+    <div class="ld-track"><div id="loaderBar"></div></div>
+    <div class="ld-row"><span id="loaderStep"></span><span id="loaderPct">0%</span></div>
+  </div>
+  <!-- v28: sākuma izvēlne (src/boot/startMenu.js) -->
+  <div id="startMenu" class="hidden" role="dialog" aria-modal="true" aria-labelledby="smTitle">
+    <div class="sm-shade"></div>
+    <div class="sm-panel">
+      <h1 id="smTitle" data-i18n="ui.menu.title"></h1>
+      <p class="sm-sub" data-i18n="ui.menu.subtitle"></p>
+      <button id="smGoogle" class="sm-btn" type="button" disabled>
+        <span class="sm-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></span>
+        <span class="sm-label" data-i18n="ui.menu.google"></span>
+        <span class="sm-desc" data-i18n="ui.menu.googleDesc"></span>
+      </button>
+      <p id="smGoogleNote" class="sm-note" aria-live="polite"></p>
+      <button id="smGuest" class="sm-btn" type="button">
+        <span class="sm-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path fill="#1b1b1b" d="M8 5v14l11-7z"/></svg></span>
+        <span class="sm-label" data-i18n="ui.menu.guest"></span>
+        <span class="sm-desc" data-i18n="ui.menu.guestDesc"></span>
+      </button>
+      <p id="smSaveInfo" class="sm-note"></p>
+      <p id="smAccount" class="hidden"><span id="smAccountName"></span> <button id="smSignOut" type="button" data-i18n="ui.menu.signOut"></button></p>
+      <div class="sm-settings" role="group" aria-labelledby="smSetTitle">
+        <h2 id="smSetTitle" data-i18n="ui.settings.title"></h2>
+        <label for="smLang" data-i18n="ui.settings.language"></label>
+        <select id="smLang"></select>
+        <label for="smVolume" data-i18n="ui.settings.sound"></label>
+        <div class="sm-sound"><input id="smVolume" type="range" min="0" max="100" step="5" /><span id="smVolumeVal"></span><label class="sm-mute"><input id="smMute" type="checkbox" /> <span data-i18n="ui.settings.mute"></span></label></div>
+        <label for="smGraphics" data-i18n="ui.settings.graphics"></label>
+        <select id="smGraphics"><option value="high" data-i18n="ui.settings.graphics.high"></option><option value="balanced" data-i18n="ui.settings.graphics.balanced"></option><option value="low" data-i18n="ui.settings.graphics.low"></option></select>
+        <p class="sm-hint" data-i18n="ui.settings.graphics.hint"></p>
+      </div>
+    </div>
+    <div id="smModal" class="hidden" role="alertdialog" aria-modal="true" aria-labelledby="smModalTitle" aria-describedby="smModalBody">
+      <div class="sm-card">
+        <h2 id="smModalTitle"></h2>
+        <p id="smModalBody"></p>
+        <div id="smModalOptions" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+    </div>
+  </div>
+  <div id="overlay">
+    <div class="card">
+      <!-- Visi teksti nāk no locales/<valoda>.json (data-i18n atribūti, src/i18n/i18n.js) -->
+      <h1 data-i18n="ui.overlay.title"></h1>
+      <p data-i18n-html="ui.overlay.intro"></p>
+      <p data-i18n-html="ui.overlay.controls"></p>
+      <p id="layoutInfo" class="layoutinfo"></p>
+    </div>
+  </div>
+  <div id="quest"></div>
+  <div id="bubbles"></div>
+  <div id="dialog" class="hidden"></div>
+  <div id="prompt" class="hidden"></div>
+  <div id="flash" class="hidden"></div>
+  <div id="raceBig" class="hidden" aria-live="assertive"></div>
+  <div id="holdbar" class="hidden"><div></div></div>
+  <div id="crosshair" class="hidden"></div>
+  <div id="help" data-i18n="ui.help"></div>
+  <div id="status"></div>
+  <div id="topbar">
+    <button id="questsBtn" type="button" aria-haspopup="dialog" aria-controls="questPanel">📋 <span data-i18n="ui.quests.button"></span> <kbd>Q</kbd></button>
+    <button id="settingsBtn" type="button" aria-haspopup="dialog" aria-controls="settings">⚙ <span data-i18n="ui.settings"></span></button>
+    <button id="unstuck" type="button" data-i18n="ui.unstuck" data-i18n-title="ui.unstuck.tooltip"></button>
+  </div>
+  <div id="questPanel" class="hidden" role="dialog" aria-modal="true" aria-labelledby="questPanelTitle"></div>
+  <div id="settings" class="hidden" role="dialog" aria-labelledby="settingsTitle">
+    <h2 id="settingsTitle" data-i18n="ui.settings.title"></h2>
+    <label for="langSelect" data-i18n="ui.settings.language"></label>
+    <select id="langSelect"></select>
+    <label for="volSelect" class="row" data-i18n="ui.settings.sound"></label>
+    <input id="volSelect" type="range" min="0" max="100" step="5" />
+    <label class="row"><input id="muteSelect" type="checkbox" /> <span data-i18n="ui.settings.mute"></span></label>
+    <label for="gfxSelect" class="row" data-i18n="ui.settings.graphics"></label>
+    <select id="gfxSelect"><option value="high" data-i18n="ui.settings.graphics.high"></option><option value="balanced" data-i18n="ui.settings.graphics.balanced"></option><option value="low" data-i18n="ui.settings.graphics.low"></option></select>
+    <p class="note" data-i18n="ui.settings.graphics.hint"></p>
+    <p class="note" data-i18n="ui.settings.saved"></p>
+    <p class="note" id="profileNote"></p>
+    <p class="note" data-i18n="ui.settings.progress"></p>
+    <button id="settingsClose" type="button" data-i18n="ui.settings.close"></button>
+    <button id="newGame" type="button" class="danger" data-i18n="ui.settings.newGame"></button>
+  </div>
+  <div id="mapbox">
+    <div id="mapbar"><label><input type="checkbox" id="mapTarget" checked /> <span data-i18n="map.toggle"></span> <kbd>N</kbd></label></div>
+    <canvas id="minimap"></canvas>
+  </div>
+  <canvas id="dims" class="hidden"></canvas>
+  <pre id="report" class="hidden"></pre>
+  <script type="module" src="./src/boot/boot.js"></script>
+</body>
+</html>

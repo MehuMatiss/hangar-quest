@@ -1,0 +1,25 @@
+# v28: Firebase projekta konfigurācija – katrai instalācijai sava (paraugs: firebase-config.example.json)
+firebase-config.json
+# Firebase CLI kešs un servisa kontu atslēgas – nekad Git
+.firebase/
+*-service-account*.json
+.env
+.env.*
+node_modules/
+
+# Vite būvējums (to būvē GitHub Actions)
+dist/
+
+# Privātie angāra rasējumi un uz tiem balstīti plāni – tikai lokāli
+docs/plans/
+references/
+*.pdf
+*.dwg
+*.dxf
+
+# Atslēgas un sertifikāti
+*.pem
+*.key
+*.p12
+*.pfx
+docs/skats-no-augsas.png

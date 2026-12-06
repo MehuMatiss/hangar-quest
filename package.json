@@ -1,0 +1,20 @@
+{
+  "name": "hangar-h04",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Angārs H04 – Three.js apkopes angāra spēle ar plānojuma datiem un pārbaudēm",
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes http-server . -p 5173 -c-1",
+    "test": "node --test tests/layout.test.js tests/gameplay.test.js tests/i18n.test.js tests/systems.test.js tests/quests.test.js tests/v11.test.js tests/v12.test.js tests/v13.test.js tests/v14.test.js tests/v15.test.js tests/v16.test.js tests/v17.test.js tests/v18.test.js tests/v19.test.js tests/v20.test.js tests/v21.test.js tests/v22.test.js tests/v23.test.js tests/v24.test.js tests/v25.test.js tests/v26.test.js tests/v27.test.js tests/v28.test.js tests/v29.test.js",
+    "check": "node scripts/check-layout.js",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "vite": "^6.4.6"
+  }
+}
